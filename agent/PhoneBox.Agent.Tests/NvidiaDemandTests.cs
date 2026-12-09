@@ -61,11 +61,11 @@ public sealed class NvidiaDemandTests
         var root = Directory.CreateTempSubdirectory("phonebox-pci-").FullName;
         try
         {
-            Device(root, "0000:00:02.0", "0x8086", "0x030000", "0xa7a0", "auto", "active");        // Intel integrated
-            Device(root, "0000:01:00.0", "0x10de", "0x030000", "0x28a1", "auto", "suspended");     // the GeForce
-            Device(root, "0000:01:00.1", "0x10de", "0x040300", "0x22be", "auto", "suspended");     // its HDMI audio
+            Device(root, "0000-00-02.0", "0x8086", "0x030000", "0xa7a0", "auto", "active");        // Intel integrated
+            Device(root, "0000-01-00.0", "0x10de", "0x030000", "0x28a1", "auto", "suspended");     // the GeForce
+            Device(root, "0000-01-00.1", "0x10de", "0x040300", "0x22be", "auto", "suspended");     // its HDMI audio
             var card = Assert.Single(NvidiaDemand.ReadPm(root));
-            Assert.Equal(new NvidiaPm("0000:01:00.0", 0x28a1, "auto", "suspended"), card);
+            Assert.Equal(new NvidiaPm("0000-01-00.0", 0x28a1, "auto", "suspended"), card);
             Assert.Empty(NvidiaDemand.ReadPm(Path.Combine(root, "missing")));
         }
         finally { Directory.Delete(root, recursive: true); }
@@ -114,6 +114,20 @@ public sealed class NvidiaDemandTests
             Assert.False(named.Integrated);
             var unknown = Assert.Single(NvidiaDemand.Asleep([], [new("0000:01:00.0", 0x9999, "auto", "suspended")], ids));
             Assert.Equal("NVIDIA GPU", unknown.Name);
+        }
+        finally { File.Delete(ids); }
+    }
+
+    [Fact]
+    public void ALockedPciDatabaseStillReportsTheSleepingCard()
+    {
+        var ids = Path.GetTempFileName();
+        try
+        {
+            using var locked = File.Open(ids, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+            var card = Assert.Single(NvidiaDemand.Asleep(null, [new("0000:01:00.0", 0x28a1, "auto", "suspended")], ids));
+            Assert.Equal("NVIDIA GPU", card.Name);
+            Assert.Equal("sysfs", card.Source);
         }
         finally { File.Delete(ids); }
     }

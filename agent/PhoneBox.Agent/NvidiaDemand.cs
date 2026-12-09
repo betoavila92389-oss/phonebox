@@ -88,10 +88,19 @@ internal static class NvidiaDemand
             VramUsed: null, VramTotal: null, Fan: null, Clock: null, Vendor: "nvidia", Source: "sysfs"))];
     }
 
-    private static string NameOf(NvidiaPm card, string? pciIds) =>
-        card.Device != 0 && Gpus.PciName(0x10de, card.Device, pciIds) is { Length: > 0 } name
-            ? name.Contains("NVIDIA", StringComparison.OrdinalIgnoreCase) ? name : "NVIDIA " + name
-            : "NVIDIA GPU";
+    private static string NameOf(NvidiaPm card, string? pciIds)
+    {
+        try
+        {
+            if (card.Device != 0 && Gpus.PciName(0x10de, card.Device, pciIds) is { Length: > 0 } name)
+                return name.Contains("NVIDIA", StringComparison.OrdinalIgnoreCase) ? name : "NVIDIA " + name;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // pci.ids supplies the label only. Sleep reporting can continue without it.
+        }
+        return "NVIDIA GPU";
+    }
 
     private static string? Read(string dir, string file)
     {
